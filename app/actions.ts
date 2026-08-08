@@ -4,6 +4,7 @@ import { prisma } from '@/lib/db'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
+import { auth } from '@/auth'
 
 async function uploadImage(file: File | null) {
   if (!file || file.size === 0) return null;
@@ -31,14 +32,33 @@ async function uploadImage(file: File | null) {
   return publicUrl
 }
 
+async function deleteImage(imageUrl: string | null) {
+  if (!imageUrl) return;
+  // Supabase storage public url format: .../storage/v1/object/public/images/[fileName]
+  const match = imageUrl.match(/\/images\/(.+)$/);
+  if (match) {
+    const fileName = match[1];
+    const { error } = await supabase.storage.from('images').remove([fileName]);
+    if (error) {
+      console.error('Failed to delete image from Supabase Storage:', error);
+    } else {
+      console.log('Successfully deleted old image:', fileName);
+    }
+  }
+}
+
 export async function createProject(formData: FormData) {
+  const session = await auth()
+  if (!session?.user?.id) throw new Error("Unauthorized")
+
   const title = formData.get('title') as string
   const budget = parseFloat(formData.get('budget') as string)
   
   const project = await prisma.project.create({
     data: {
       title,
-      target_budget: budget
+      target_budget: budget,
+      user_id: session.user.id
     }
   })
   
@@ -59,6 +79,11 @@ export async function createGroup(projectId: string, formData: FormData) {
 }
 
 export async function deleteItem(itemId: string, projectId: string) {
+  const item = await prisma.item.findUnique({ where: { id: itemId } })
+  if (item?.image_url) {
+    await deleteImage(item.image_url)
+  }
+  
   await prisma.item.delete({
     where: { id: itemId }
   })
@@ -108,7 +133,14 @@ export async function updateItem(formData: FormData) {
   
   if (imageFile && imageFile.size > 0) {
     const uploadedUrl = await uploadImage(imageFile);
-    if (uploadedUrl) finalImageUrl = uploadedUrl;
+    if (uploadedUrl) {
+      finalImageUrl = uploadedUrl;
+      // Fetch old item to delete old image
+      const oldItem = await prisma.item.findUnique({ where: { id: itemId } });
+      if (oldItem?.image_url && oldItem.image_url !== uploadedUrl) {
+        await deleteImage(oldItem.image_url);
+      }
+    }
   }
 
   await prisma.item.update({

@@ -1,4 +1,6 @@
 import { prisma } from '@/lib/db'
+import { auth } from '@/auth'
+import { redirect } from 'next/navigation'
 import { ProgressBar } from '@/components/ui/ProgressBar'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -10,9 +12,17 @@ import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 
 export default async function ProjectDetails({ params }: { params: Promise<{ id: string }> }) {
+  const session = await auth();
+  if (!session?.user?.id) {
+    redirect('/login');
+  }
+
   const { id } = await params;
   const project = await prisma.project.findUnique({
-    where: { id },
+    where: { 
+      id,
+      user_id: session.user.id
+    },
     include: {
       groups: {
         include: { items: true }
@@ -21,7 +31,7 @@ export default async function ProjectDetails({ params }: { params: Promise<{ id:
   })
 
   if (!project) {
-    return <div className="p-8 font-bold">Proyek tidak ditemukan.</div>
+    return <div className="p-8 font-bold">Proyek tidak ditemukan atau Anda tidak memiliki akses.</div>
   }
 
   // Calculate total spent

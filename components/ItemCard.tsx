@@ -11,6 +11,23 @@ import { deleteItem, updateItem } from '@/app/actions'
 export function ItemCard({ item, projectId }: { item: any, projectId: string }) {
   const [isEditing, setIsEditing] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [imagePreview, setImagePreview] = useState<string | null>(null)
+
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      if (imagePreview) URL.revokeObjectURL(imagePreview)
+      setImagePreview(URL.createObjectURL(file))
+    } else {
+      setImagePreview(null)
+    }
+  }
+
+  const cancelEdit = () => {
+    setIsEditing(false)
+    if (imagePreview) URL.revokeObjectURL(imagePreview)
+    setImagePreview(null)
+  }
 
   if (isEditing) {
     return (
@@ -31,7 +48,13 @@ export function ItemCard({ item, projectId }: { item: any, projectId: string }) 
             </div>
             <div className="flex flex-col gap-2 col-span-2">
               <label className="font-bold text-xs uppercase">Ganti Foto (Opsional)</label>
-              <Input type="file" name="image_file" accept="image/*" className="file:mr-4 file:py-2 file:px-4 file:border-2 file:border-ink file:bg-paper file:font-bold hover:file:bg-accent-blue cursor-pointer bg-white" />
+              <div className="flex gap-4 items-start">
+                {(imagePreview || item.image_url) ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img src={imagePreview || item.image_url} alt="Preview" className="w-16 h-16 object-cover border-2 border-ink flex-shrink-0" />
+                ) : null}
+                <Input type="file" name="image_file" accept="image/*" onChange={handleImageChange} className="file:mr-4 file:py-2 file:px-4 file:border-2 file:border-ink file:bg-paper file:font-bold hover:file:bg-accent-blue cursor-pointer bg-white" />
+              </div>
             </div>
             <div className="flex flex-col gap-2">
               <label className="font-bold text-xs uppercase">Harga</label>
@@ -47,7 +70,7 @@ export function ItemCard({ item, projectId }: { item: any, projectId: string }) 
             </div>
           </div>
           <div className="flex gap-2 justify-end mt-2 pt-4 border-t-2 border-ink border-dashed">
-            <Button variant="ghost" type="button" onClick={() => setIsEditing(false)}>
+            <Button variant="ghost" type="button" onClick={cancelEdit}>
               <X size={16} className="mr-2" /> Batal
             </Button>
             <Button type="submit">

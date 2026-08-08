@@ -12,6 +12,17 @@ export function AddItemForm({ groupId, projectId }: { groupId: string, projectId
   const [imageUrl, setImageUrl] = useState('')
   const [loadingMetadata, setLoadingMetadata] = useState(false)
   const [metadata, setMetadata] = useState<{title: string, image: string} | null>(null)
+  const [filePreview, setFilePreview] = useState<string | null>(null)
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      if (filePreview) URL.revokeObjectURL(filePreview)
+      setFilePreview(URL.createObjectURL(file))
+    } else {
+      setFilePreview(null)
+    }
+  }
   
   let timer: NodeJS.Timeout
 
@@ -73,6 +84,8 @@ export function AddItemForm({ groupId, projectId }: { groupId: string, projectId
         setUrl('')
         setImageUrl('')
         setMetadata(null)
+        if (filePreview) URL.revokeObjectURL(filePreview)
+        setFilePreview(null)
       }} className="flex flex-col gap-6">
         
         <div className="flex flex-col gap-2">
@@ -86,17 +99,17 @@ export function AddItemForm({ groupId, projectId }: { groupId: string, projectId
           {loadingMetadata && <span className="text-sm font-bold animate-pulse text-accent">Menarik data produk...</span>}
         </div>
 
-        {metadata && (
+        {(metadata || filePreview) && (
           <div className="flex gap-4 p-4 bg-paper border-2 border-ink items-center shadow-[2px_2px_0px_#1A1A1A]">
-            {metadata.image ? (
+            {(filePreview || metadata?.image) ? (
               /* eslint-disable-next-line @next/next/no-img-element */
-              <img src={metadata.image} alt="Preview" className="w-16 h-16 object-cover border-2 border-ink" />
+              <img src={filePreview || metadata?.image} alt="Preview" className="w-16 h-16 object-cover border-2 border-ink flex-shrink-0" />
             ) : (
-              <div className="w-16 h-16 bg-white border-2 border-ink flex items-center justify-center font-bold text-xs text-center p-1">No Image</div>
+              <div className="w-16 h-16 bg-white border-2 border-ink flex items-center justify-center font-bold text-xs text-center p-1 flex-shrink-0">No Image</div>
             )}
             <div className="flex flex-col">
-              <span className="font-bold text-sm line-clamp-2 leading-tight">{metadata.title}</span>
-              <span className="text-xs text-ink/70 mt-1">Data otomatis ditarik dari link</span>
+              <span className="font-bold text-sm line-clamp-2 leading-tight">{metadata?.title || 'Preview Gambar Baru'}</span>
+              <span className="text-xs text-ink/70 mt-1">{filePreview ? 'Foto yang dipilih' : 'Data otomatis ditarik dari link'}</span>
             </div>
           </div>
         )}
@@ -109,7 +122,7 @@ export function AddItemForm({ groupId, projectId }: { groupId: string, projectId
 
           <div className="flex flex-col gap-2 col-span-2">
             <label className="font-bold text-sm uppercase">Upload Foto Sendiri (Opsional)</label>
-            <Input type="file" name="image_file" accept="image/*" className="file:mr-4 file:py-2 file:px-4 file:border-2 file:border-ink file:bg-accent file:text-white file:font-bold hover:file:bg-accent-blue cursor-pointer bg-white" />
+            <Input type="file" name="image_file" accept="image/*" onChange={handleFileChange} className="file:mr-4 file:py-2 file:px-4 file:border-2 file:border-ink file:bg-accent file:text-white file:font-bold hover:file:bg-accent-blue cursor-pointer bg-white" />
           </div>
 
           <div className="flex flex-col gap-2">
@@ -129,7 +142,11 @@ export function AddItemForm({ groupId, projectId }: { groupId: string, projectId
         </div>
 
         <div className="flex gap-2 justify-end mt-4 pt-4 border-t-2 border-ink border-dashed">
-          <Button variant="ghost" type="button" onClick={() => setIsOpen(false)}>Batal</Button>
+          <Button variant="ghost" type="button" onClick={() => {
+            setIsOpen(false)
+            if (filePreview) URL.revokeObjectURL(filePreview)
+            setFilePreview(null)
+          }}>Batal</Button>
           <Button type="submit">Simpan Barang</Button>
         </div>
       </form>
