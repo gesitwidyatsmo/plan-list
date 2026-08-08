@@ -9,10 +9,12 @@ import { ExternalLink, Trash2, Edit2, Check, X } from 'lucide-react'
 import { deleteItem, updateItem, updateItemStatus } from '@/app/actions'
 import { SubmitButton } from '@/components/SubmitButton'
 import { toast } from 'sonner'
+import { ConfirmModal } from './ConfirmModal'
 import type { Item, ItemStatus } from '@prisma/client'
 
 export function ItemCard({ item, projectId, readOnly = false }: { item: Item, projectId: string, readOnly?: boolean }) {
   const [isEditing, setIsEditing] = useState(false)
+  const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [imagePreview, setImagePreview] = useState<string | null>(null)
 
@@ -151,16 +153,7 @@ export function ItemCard({ item, projectId, readOnly = false }: { item: Item, pr
                   </button>
                   <button 
                     onClick={async () => {
-                      if (confirm('Hapus barang ini?')) {
-                        setIsDeleting(true)
-                        try {
-                          await deleteItem(item.id, projectId)
-                          toast.success('Barang dihapus')
-                        } catch (e) {
-                          setIsDeleting(false)
-                          toast.error('Gagal menghapus barang')
-                        }
-                      }
+                      setShowDeleteModal(true)
                     }}
                     className="p-2 bg-paper border-2 border-ink hover:bg-error hover:text-white transition-colors shadow-[2px_2px_0px_#1A1A1A] active:shadow-none active:translate-x-[2px] active:translate-y-[2px]"
                     title="Hapus"
@@ -173,6 +166,27 @@ export function ItemCard({ item, projectId, readOnly = false }: { item: Item, pr
           </div>
         </div>
       </div>
+
+      <ConfirmModal 
+        isOpen={showDeleteModal}
+        title="Hapus Barang"
+        description={`Apakah Anda yakin ingin menghapus "${item.name}"?`}
+        confirmText="Hapus"
+        isDestructive={true}
+        isLoading={isDeleting}
+        onCancel={() => setShowDeleteModal(false)}
+        onConfirm={async () => {
+          setIsDeleting(true)
+          try {
+            await deleteItem(item.id, projectId)
+            toast.success('Barang dihapus')
+            setShowDeleteModal(false)
+          } catch (e) {
+            setIsDeleting(false)
+            toast.error('Gagal menghapus barang')
+          }
+        }}
+      />
     </Card>
   )
 }

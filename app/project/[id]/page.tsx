@@ -86,9 +86,7 @@ export default async function ProjectDetails({ params }: { params: Promise<{ id:
               <h3 className="font-heading text-3xl font-black pr-8">
                 {group.name}
               </h3>
-              <form action={deleteGroup.bind(null, group.id, project.id)}>
-                <DeleteGroupButton />
-              </form>
+              <DeleteGroupButton groupId={group.id} projectId={project.id} />
             </div>
             
             <div className="flex flex-col gap-4">
