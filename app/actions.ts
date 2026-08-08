@@ -155,3 +155,11 @@ export async function updateItem(formData: FormData) {
   })
   revalidatePath(`/project/${projectId}`)
 }
+
+export async function updateItemStatus(itemId: string, projectId: string, status: string) {
+  await prisma.item.update({
+    where: { id: itemId },
+    data: { status }
+  })
+  revalidatePath(`/project/${projectId}`)
+}

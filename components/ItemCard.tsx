@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { CurrencyInput } from '@/components/ui/CurrencyInput'
 import { ExternalLink, Trash2, Edit2, Check, X } from 'lucide-react'
-import { deleteItem, updateItem } from '@/app/actions'
+import { deleteItem, updateItem, updateItemStatus } from '@/app/actions'
 
 export function ItemCard({ item, projectId }: { item: any, projectId: string }) {
   const [isEditing, setIsEditing] = useState(false)
@@ -83,7 +83,7 @@ export function ItemCard({ item, projectId }: { item: any, projectId: string }) 
   }
 
   return (
-    <Card className={`flex flex-col md:flex-row items-stretch p-0 overflow-hidden hover:-translate-y-1 transition-all ${isDeleting ? 'opacity-0 scale-95' : ''}`}>
+    <Card className={`flex flex-col md:flex-row items-stretch p-0 overflow-hidden hover:-translate-y-1 transition-all ${isDeleting ? 'opacity-0 scale-95' : ''} ${item.status !== 'PLANNED' ? 'opacity-60 grayscale-[0.5]' : ''}`}>
       {item.image_url ? (
         /* eslint-disable-next-line @next/next/no-img-element */
         <img src={item.image_url} alt={item.name} className="w-full md:w-40 h-40 md:h-auto object-cover border-b-2 md:border-b-0 md:border-r-2 border-ink" />
@@ -108,12 +108,24 @@ export function ItemCard({ item, projectId }: { item: any, projectId: string }) 
           </div>
 
           {/* Action Buttons */}
-          <div className="flex gap-2 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
-            <button 
-              onClick={() => setIsEditing(true)}
-              className="p-2 bg-paper border-2 border-ink hover:bg-accent hover:text-white transition-colors shadow-[2px_2px_0px_#1A1A1A] active:shadow-none active:translate-x-[2px] active:translate-y-[2px]"
-              title="Edit"
+          <div className="flex flex-wrap gap-2 items-center">
+            <select
+              value={item.status}
+              onChange={async (e) => {
+                await updateItemStatus(item.id, projectId, e.target.value)
+              }}
+              className={`p-2 border-2 border-ink transition-colors shadow-[2px_2px_0px_#1A1A1A] font-bold text-sm cursor-pointer outline-none ${item.status === 'BOUGHT' ? 'bg-success text-white' : item.status === 'SHIPPED' ? 'bg-accent-blue text-white' : 'bg-paper hover:bg-accent hover:text-white'}`}
             >
+              <option value="PLANNED" className="bg-white text-ink">Belum Dibeli</option>
+              <option value="BOUGHT" className="bg-white text-ink">Sudah Dibeli</option>
+              <option value="SHIPPED" className="bg-white text-ink">Sedang Dikirim</option>
+            </select>
+            <div className="flex gap-2 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
+              <button 
+                onClick={() => setIsEditing(true)}
+                className="p-2 bg-paper border-2 border-ink hover:bg-accent hover:text-white transition-colors shadow-[2px_2px_0px_#1A1A1A] active:shadow-none active:translate-x-[2px] active:translate-y-[2px]"
+                title="Edit"
+              >
               <Edit2 size={16} />
             </button>
             <button 
@@ -128,6 +140,7 @@ export function ItemCard({ item, projectId }: { item: any, projectId: string }) 
             >
               <Trash2 size={16} />
             </button>
+          </div>
           </div>
         </div>
       </div>

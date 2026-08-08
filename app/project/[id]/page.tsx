@@ -34,11 +34,16 @@ export default async function ProjectDetails({ params }: { params: Promise<{ id:
     return <div className="p-8 font-bold">Proyek tidak ditemukan atau Anda tidak memiliki akses.</div>
   }
 
-  // Calculate total spent
+  // Calculate total spent and planned
   let totalSpent = 0;
+  let totalPlanned = 0;
   project.groups.forEach(group => {
     group.items.forEach(item => {
-      totalSpent += item.price * item.quantity;
+      const cost = item.price * item.quantity;
+      totalPlanned += cost;
+      if (item.status === 'BOUGHT' || item.status === 'SHIPPED') {
+        totalSpent += cost;
+      }
     })
   });
 
@@ -59,9 +64,9 @@ export default async function ProjectDetails({ params }: { params: Promise<{ id:
         </div>
         
         <div className="flex flex-col gap-2 mt-4 bg-paper p-4 border-2 border-ink shadow-[4px_4px_0px_#1A1A1A]">
-          <div className="flex justify-between font-bold text-sm uppercase mb-2">
-            <span>Terpakai: Rp {totalSpent.toLocaleString('id-ID')}</span>
-            <span>Sisa: Rp {Math.max(project.target_budget - totalSpent, 0).toLocaleString('id-ID')}</span>
+          <div className="flex flex-col md:flex-row justify-between font-bold text-sm uppercase mb-2 gap-2">
+            <span>Terpakai: Rp {totalSpent.toLocaleString('id-ID')} (Direncanakan: Rp {totalPlanned.toLocaleString('id-ID')})</span>
+            <span>Sisa Anggaran: Rp {Math.max(project.target_budget - totalSpent, 0).toLocaleString('id-ID')}</span>
           </div>
           <ProgressBar value={totalSpent} max={project.target_budget} />
         </div>
