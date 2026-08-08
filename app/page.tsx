@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { createProject } from '@/app/actions';
+import { ProjectCardActions } from '@/components/ProjectCardActions';
+import { SubmitButton } from '@/components/SubmitButton';
 import Link from 'next/link';
 
 export default async function Home() {
@@ -17,6 +19,11 @@ export default async function Home() {
 	const projects = await prisma.project.findMany({
 		where: { user_id: session.user.id },
 		orderBy: { createdAt: 'desc' },
+		include: {
+			groups: {
+				include: { items: true }
+			}
+		}
 	});
 
 	return (
@@ -36,16 +43,43 @@ export default async function Home() {
 					) : (
 						<div className='flex flex-col gap-4'>
 							{projects.map((p) => (
-								<Link
-									key={p.id}
-									href={`/project/${p.id}`}>
-									<Card className='hover:-translate-y-1 transition-transform cursor-pointer'>
+								<Card key={p.id} className='hover:-translate-y-1 transition-transform overflow-hidden flex flex-col justify-between'>
+									<Link href={`/project/${p.id}`} className="block flex-1">
 										<CardHeader>
-											<CardTitle>{p.title}</CardTitle>
+											<CardTitle className="hover:underline">{p.title}</CardTitle>
 											<p className='font-bold mt-2 text-xl'>Budget: Rp {p.target_budget.toLocaleString('id-ID')}</p>
+											
+											{/* New enriched info */}
+											<div className="flex flex-col gap-2 mt-4 text-sm font-bold text-ink/80">
+												{(() => {
+													let totalItems = 0;
+													let totalSpent = 0;
+													p.groups.forEach(g => {
+														g.items.forEach(i => {
+															totalItems++;
+															if (i.status === 'BOUGHT' || i.status === 'SHIPPED') {
+																totalSpent += (i.price * i.quantity);
+															}
+														});
+													});
+													const percentage = p.target_budget > 0 ? Math.min((totalSpent / p.target_budget) * 100, 100) : 0;
+													return (
+														<>
+															<div className="flex justify-between mb-1">
+																<span>{totalItems} Barang</span>
+																<span>Rp {totalSpent.toLocaleString('id-ID')} Terpakai</span>
+															</div>
+															<div className="w-full bg-paper border-2 border-ink h-3">
+																<div className={`h-full border-r-2 border-ink ${percentage > 90 ? 'bg-error' : 'bg-accent'}`} style={{ width: `${percentage}%` }}></div>
+															</div>
+														</>
+													)
+												})()}
+											</div>
 										</CardHeader>
-									</Card>
-								</Link>
+									</Link>
+									<ProjectCardActions project={p} />
+								</Card>
 							))}
 						</div>
 					)}
@@ -76,11 +110,10 @@ export default async function Home() {
 										required
 									/>
 								</div>
-								<Button
-									type='submit'
+								<SubmitButton
 									className='mt-4 w-full'>
 									Buat Proyek
-								</Button>
+								</SubmitButton>
 							</form>
 						</CardContent>
 					</Card>

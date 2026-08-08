@@ -7,8 +7,11 @@ import { Input } from '@/components/ui/Input'
 import { CurrencyInput } from '@/components/ui/CurrencyInput'
 import { ExternalLink, Trash2, Edit2, Check, X } from 'lucide-react'
 import { deleteItem, updateItem, updateItemStatus } from '@/app/actions'
+import { SubmitButton } from '@/components/SubmitButton'
+import { toast } from 'sonner'
+import type { Item, ItemStatus } from '@prisma/client'
 
-export function ItemCard({ item, projectId }: { item: any, projectId: string }) {
+export function ItemCard({ item, projectId, readOnly = false }: { item: Item, projectId: string, readOnly?: boolean }) {
   const [isEditing, setIsEditing] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [imagePreview, setImagePreview] = useState<string | null>(null)
@@ -38,8 +41,13 @@ export function ItemCard({ item, projectId }: { item: any, projectId: string }) 
           formData.append('projectId', projectId)
           formData.append('image_url', item.image_url || '')
           
-          await updateItem(formData)
-          setIsEditing(false)
+          try {
+            await updateItem(formData)
+            toast.success('Barang berhasil diupdate')
+            setIsEditing(false)
+          } catch (e) {
+            toast.error('Gagal mengupdate barang')
+          }
         }} className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-2 col-span-2">
@@ -51,7 +59,7 @@ export function ItemCard({ item, projectId }: { item: any, projectId: string }) 
               <div className="flex gap-4 items-start">
                 {(imagePreview || item.image_url) ? (
                   /* eslint-disable-next-line @next/next/no-img-element */
-                  <img src={imagePreview || item.image_url} alt="Preview" className="w-16 h-16 object-cover border-2 border-ink flex-shrink-0" />
+                  <img src={imagePreview || item.image_url || undefined} alt="Preview" className="w-16 h-16 object-cover border-2 border-ink flex-shrink-0" />
                 ) : null}
                 <Input type="file" name="image_file" accept="image/*" onChange={handleImageChange} className="file:mr-4 file:py-2 file:px-4 file:border-2 file:border-ink file:bg-paper file:font-bold hover:file:bg-accent-blue cursor-pointer bg-white" />
               </div>
@@ -73,9 +81,9 @@ export function ItemCard({ item, projectId }: { item: any, projectId: string }) 
             <Button variant="ghost" type="button" onClick={cancelEdit}>
               <X size={16} className="mr-2" /> Batal
             </Button>
-            <Button type="submit">
+            <SubmitButton loadingText="Menyimpan...">
               <Check size={16} className="mr-2" /> Simpan
-            </Button>
+            </SubmitButton>
           </div>
         </form>
       </Card>
@@ -109,38 +117,59 @@ export function ItemCard({ item, projectId }: { item: any, projectId: string }) 
 
           {/* Action Buttons */}
           <div className="flex flex-wrap gap-2 items-center">
-            <select
-              value={item.status}
-              onChange={async (e) => {
-                await updateItemStatus(item.id, projectId, e.target.value)
-              }}
-              className={`p-2 border-2 border-ink transition-colors shadow-[2px_2px_0px_#1A1A1A] font-bold text-sm cursor-pointer outline-none ${item.status === 'BOUGHT' ? 'bg-success text-white' : item.status === 'SHIPPED' ? 'bg-accent-blue text-white' : 'bg-paper hover:bg-accent hover:text-white'}`}
-            >
-              <option value="PLANNED" className="bg-white text-ink">Belum Dibeli</option>
-              <option value="BOUGHT" className="bg-white text-ink">Sudah Dibeli</option>
-              <option value="SHIPPED" className="bg-white text-ink">Sedang Dikirim</option>
-            </select>
-            <div className="flex gap-2 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
-              <button 
-                onClick={() => setIsEditing(true)}
-                className="p-2 bg-paper border-2 border-ink hover:bg-accent hover:text-white transition-colors shadow-[2px_2px_0px_#1A1A1A] active:shadow-none active:translate-x-[2px] active:translate-y-[2px]"
-                title="Edit"
-              >
-              <Edit2 size={16} />
-            </button>
-            <button 
-              onClick={async () => {
-                if (confirm('Hapus barang ini?')) {
-                  setIsDeleting(true)
-                  setTimeout(() => deleteItem(item.id, projectId), 150)
-                }
-              }}
-              className="p-2 bg-paper border-2 border-ink hover:bg-error hover:text-white transition-colors shadow-[2px_2px_0px_#1A1A1A] active:shadow-none active:translate-x-[2px] active:translate-y-[2px]"
-              title="Hapus"
-            >
-              <Trash2 size={16} />
-            </button>
-          </div>
+            {readOnly ? (
+              <span className={`px-3 py-1 font-bold text-sm border-2 border-ink shadow-[2px_2px_0px_#1A1A1A] ${item.status === 'BOUGHT' ? 'bg-success text-white' : item.status === 'SHIPPED' ? 'bg-accent-blue text-white' : 'bg-paper text-ink'}`}>
+                {item.status === 'BOUGHT' ? 'Sudah Dibeli' : item.status === 'SHIPPED' ? 'Sedang Dikirim' : 'Belum Dibeli'}
+              </span>
+            ) : (
+              <>
+                <select
+                  value={item.status}
+                  onChange={async (e) => {
+                    const newStatus = e.target.value as ItemStatus
+                    // Optimistic UI update could be added here, but for now just toast
+                    try {
+                      await updateItemStatus(item.id, projectId, newStatus)
+                      toast.success('Status barang diupdate')
+                    } catch(error) {
+                      toast.error('Gagal mengupdate status')
+                    }
+                  }}
+                  className={`p-2 border-2 border-ink transition-colors shadow-[2px_2px_0px_#1A1A1A] font-bold text-sm cursor-pointer outline-none ${item.status === 'BOUGHT' ? 'bg-success text-white' : item.status === 'SHIPPED' ? 'bg-accent-blue text-white' : 'bg-paper hover:bg-accent hover:text-white'}`}
+                >
+                  <option value="PLANNED" className="bg-white text-ink">Belum Dibeli</option>
+                  <option value="BOUGHT" className="bg-white text-ink">Sudah Dibeli</option>
+                  <option value="SHIPPED" className="bg-white text-ink">Sedang Dikirim</option>
+                </select>
+                <div className="flex gap-2 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
+                  <button 
+                    onClick={() => setIsEditing(true)}
+                    className="p-2 bg-paper border-2 border-ink hover:bg-accent hover:text-white transition-colors shadow-[2px_2px_0px_#1A1A1A] active:shadow-none active:translate-x-[2px] active:translate-y-[2px]"
+                    title="Edit"
+                  >
+                    <Edit2 size={16} />
+                  </button>
+                  <button 
+                    onClick={async () => {
+                      if (confirm('Hapus barang ini?')) {
+                        setIsDeleting(true)
+                        try {
+                          await deleteItem(item.id, projectId)
+                          toast.success('Barang dihapus')
+                        } catch (e) {
+                          setIsDeleting(false)
+                          toast.error('Gagal menghapus barang')
+                        }
+                      }
+                    }}
+                    className="p-2 bg-paper border-2 border-ink hover:bg-error hover:text-white transition-colors shadow-[2px_2px_0px_#1A1A1A] active:shadow-none active:translate-x-[2px] active:translate-y-[2px]"
+                    title="Hapus"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>

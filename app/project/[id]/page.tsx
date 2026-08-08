@@ -8,6 +8,9 @@ import { Input } from '@/components/ui/Input'
 import { createGroup, deleteGroup } from '@/app/actions'
 import { AddItemForm } from '@/components/AddItemForm'
 import { ItemCard } from '@/components/ItemCard'
+import { DeleteGroupButton } from '@/components/DeleteGroupButton'
+import { ShareButton } from '@/components/ShareButton'
+import { SubmitButton } from '@/components/SubmitButton'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 
@@ -56,7 +59,10 @@ export default async function ProjectDetails({ params }: { params: Promise<{ id:
           <ArrowLeft size={16} /> Kembali ke Dashboard
         </Link>
         <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
-          <h1 className="font-heading text-4xl md:text-5xl font-black tracking-tight uppercase leading-none">{project.title}</h1>
+          <div className="flex flex-col gap-2">
+            <h1 className="font-heading text-4xl md:text-5xl font-black tracking-tight uppercase leading-none">{project.title}</h1>
+            {project.share_token && <ShareButton shareToken={project.share_token} />}
+          </div>
           <div className="text-left md:text-right border-2 border-ink p-4 bg-white shadow-[4px_4px_0px_#1A1A1A]">
             <span className="font-bold text-sm uppercase">Total Anggaran</span>
             <p className="font-heading text-2xl font-black">Rp {project.target_budget.toLocaleString('id-ID')}</p>
@@ -81,9 +87,7 @@ export default async function ProjectDetails({ params }: { params: Promise<{ id:
                 {group.name}
               </h3>
               <form action={deleteGroup.bind(null, group.id, project.id)}>
-                <button type="submit" className="text-error hover:underline text-sm font-bold flex items-center gap-1 mb-1">
-                  Hapus Grup
-                </button>
+                <DeleteGroupButton />
               </form>
             </div>
             
@@ -112,7 +116,7 @@ export default async function ProjectDetails({ params }: { params: Promise<{ id:
                 <label className="font-bold text-sm uppercase">Nama Grup (Cth: Furnitur Utama)</label>
                 <Input name="name" placeholder="Furnitur Utama" required />
               </div>
-              <Button type="submit" className="w-full md:w-auto">Tambah Grup</Button>
+              <SubmitButton className="w-full md:w-auto">Tambah Grup</SubmitButton>
             </form>
           </CardContent>
         </Card>

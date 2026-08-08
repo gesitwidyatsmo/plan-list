@@ -1,9 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { CurrencyInput } from '@/components/ui/CurrencyInput'
+import { SubmitButton } from '@/components/SubmitButton'
+import { toast } from 'sonner'
 import { addItem } from '@/app/actions'
 
 export function AddItemForm({ groupId, projectId }: { groupId: string, projectId: string }) {
@@ -13,6 +15,7 @@ export function AddItemForm({ groupId, projectId }: { groupId: string, projectId
   const [loadingMetadata, setLoadingMetadata] = useState(false)
   const [metadata, setMetadata] = useState<{title: string, image: string} | null>(null)
   const [filePreview, setFilePreview] = useState<string | null>(null)
+  const timerRef = useRef<NodeJS.Timeout | null>(null)
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -23,8 +26,6 @@ export function AddItemForm({ groupId, projectId }: { groupId: string, projectId
       setFilePreview(null)
     }
   }
-  
-  let timer: NodeJS.Timeout
 
   async function fetchMetadata(value: string) {
     if (!value.startsWith('http')) return
@@ -51,8 +52,8 @@ export function AddItemForm({ groupId, projectId }: { groupId: string, projectId
     setUrl(value);
     
     // Simple debounce
-    clearTimeout(timer)
-    timer = setTimeout(() => {
+    if (timerRef.current) clearTimeout(timerRef.current)
+    timerRef.current = setTimeout(() => {
       fetchMetadata(value)
     }, 500)
   }
@@ -79,13 +80,18 @@ export function AddItemForm({ groupId, projectId }: { groupId: string, projectId
           formData.set('name', metadata.title)
         }
 
-        await addItem(formData)
-        setIsOpen(false)
-        setUrl('')
-        setImageUrl('')
-        setMetadata(null)
-        if (filePreview) URL.revokeObjectURL(filePreview)
-        setFilePreview(null)
+        try {
+          await addItem(formData)
+          toast.success('Barang berhasil ditambahkan!')
+          setIsOpen(false)
+          setUrl('')
+          setImageUrl('')
+          setMetadata(null)
+          if (filePreview) URL.revokeObjectURL(filePreview)
+          setFilePreview(null)
+        } catch (error) {
+          toast.error('Gagal menambahkan barang')
+        }
       }} className="flex flex-col gap-6">
         
         <div className="flex flex-col gap-2">
@@ -117,7 +123,7 @@ export function AddItemForm({ groupId, projectId }: { groupId: string, projectId
         <div className="grid grid-cols-2 gap-4">
           <div className="flex flex-col gap-2 col-span-2">
             <label className="font-bold text-sm uppercase">Nama Barang</label>
-            <Input name="name" defaultValue={metadata?.title} placeholder="Nama barang" required />
+            <Input key={metadata?.title || 'empty'} name="name" defaultValue={metadata?.title} placeholder="Nama barang" required />
           </div>
 
           <div className="flex flex-col gap-2 col-span-2">
@@ -147,7 +153,7 @@ export function AddItemForm({ groupId, projectId }: { groupId: string, projectId
             if (filePreview) URL.revokeObjectURL(filePreview)
             setFilePreview(null)
           }}>Batal</Button>
-          <Button type="submit">Simpan Barang</Button>
+          <SubmitButton loadingText="Menyimpan...">Simpan Barang</SubmitButton>
         </div>
       </form>
     </div>

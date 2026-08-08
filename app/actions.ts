@@ -3,6 +3,7 @@
 import { prisma } from '@/lib/db'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
+import type { ItemStatus } from '@prisma/client'
 import { supabase } from '@/lib/supabase'
 import { auth } from '@/auth'
 
@@ -47,6 +48,18 @@ async function deleteImage(imageUrl: string | null) {
   }
 }
 
+async function verifyProjectAccess(projectId: string) {
+  const session = await auth()
+  if (!session?.user?.id) throw new Error("Unauthorized")
+
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, user_id: session.user.id }
+  })
+  
+  if (!project) throw new Error("Forbidden: You don't have access to this project")
+  return session
+}
+
 export async function createProject(formData: FormData) {
   const session = await auth()
   if (!session?.user?.id) throw new Error("Unauthorized")
@@ -65,7 +78,29 @@ export async function createProject(formData: FormData) {
   redirect(`/project/${project.id}`)
 }
 
+export async function updateProject(projectId: string, formData: FormData) {
+  await verifyProjectAccess(projectId);
+  const title = formData.get('title') as string
+  const budget = parseFloat(formData.get('budget') as string)
+
+  await prisma.project.update({
+    where: { id: projectId },
+    data: { title, target_budget: budget }
+  })
+  revalidatePath(`/project/${projectId}`)
+  revalidatePath(`/`)
+}
+
+export async function deleteProject(projectId: string) {
+  await verifyProjectAccess(projectId);
+  await prisma.project.delete({
+    where: { id: projectId }
+  })
+  revalidatePath(`/`)
+}
+
 export async function createGroup(projectId: string, formData: FormData) {
+  await verifyProjectAccess(projectId);
   const name = formData.get('name') as string
   
   await prisma.group.create({
@@ -79,6 +114,7 @@ export async function createGroup(projectId: string, formData: FormData) {
 }
 
 export async function deleteItem(itemId: string, projectId: string) {
+  await verifyProjectAccess(projectId);
   const item = await prisma.item.findUnique({ where: { id: itemId } })
   if (item?.image_url) {
     await deleteImage(item.image_url)
@@ -91,6 +127,7 @@ export async function deleteItem(itemId: string, projectId: string) {
 }
 
 export async function deleteGroup(groupId: string, projectId: string) {
+  await verifyProjectAccess(projectId);
   await prisma.group.delete({
     where: { id: groupId }
   })
@@ -99,6 +136,7 @@ export async function deleteGroup(groupId: string, projectId: string) {
 
 export async function addItem(formData: FormData) {
   const projectId = formData.get('projectId') as string;
+  await verifyProjectAccess(projectId);
   const groupId = formData.get('groupId') as string;
   
   const imageFile = formData.get('image_file') as File | null;
@@ -127,6 +165,7 @@ export async function addItem(formData: FormData) {
 export async function updateItem(formData: FormData) {
   const itemId = formData.get('itemId') as string;
   const projectId = formData.get('projectId') as string;
+  await verifyProjectAccess(projectId);
   
   const imageFile = formData.get('image_file') as File | null;
   let finalImageUrl = formData.get('image_url') as string;
@@ -156,10 +195,12 @@ export async function updateItem(formData: FormData) {
   revalidatePath(`/project/${projectId}`)
 }
 
-export async function updateItemStatus(itemId: string, projectId: string, status: string) {
+export async function updateItemStatus(itemId: string, projectId: string, status: ItemStatus) {
+  await verifyProjectAccess(projectId);
   await prisma.item.update({
     where: { id: itemId },
     data: { status }
   })
   revalidatePath(`/project/${projectId}`)
+  revalidatePath(`/share/${projectId}`) // Revalidate share page
 }
